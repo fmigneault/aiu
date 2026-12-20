@@ -4,7 +4,7 @@ CHANGES
 `Unreleased <https://github.com/fmigneault/aiu/tree/master>`_ (latest)
 ------------------------------------------------------------------------------------
 
-* Nothing yet.
+* Include the default ``yt_dlp`` YouTube clients alongside Android to avoid missing audio formats on album downloads.
 
 `3.2.0 <https://github.com/fmigneault/aiu/tree/3.2.0>`_ (2026-09-01)
 ------------------------------------------------------------------------------------

@@ -101,16 +101,16 @@ class BaseYoutubeDLP(BaseYouTubeMusicDL):
     def _yt_dlp_factory(params):
         # type: (Dict[str, Any]) -> YoutubeDLNoSanitizeFileName
         """
-        Build a yt-dlp instance with resilient defaults for YouTube Music fetches.
+        Build a `yt-dlp` instance with resilient defaults for YouTube Music fetches.
 
-        Using the Android player client mitigates recurring 403 responses observed
-        on some music/video endpoints with the default client profile.
+        Include the Android client to mitigate recurring 403 responses,
+        while allowing default clients of `yt-dlp` to provide formats when Android returns none.
         """
         base_params = {
             "no_warnings": True,
             "extractor_args": {
                 "youtube": {
-                    "player_client": ["android"],
+                    "player_client": ["android", "default"],
                 }
             },
             "http_headers": {
