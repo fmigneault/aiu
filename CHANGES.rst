@@ -4,6 +4,11 @@ CHANGES
 `Unreleased <https://github.com/fmigneault/aiu/tree/master>`_ (latest)
 ------------------------------------------------------------------------------------
 
+* Nothing yet.
+
+`3.3.0 <https://github.com/fmigneault/aiu/tree/3.3.0>`_ (2026-12-29)
+------------------------------------------------------------------------------------
+
 * Format clearly separated English and Asian track title equivalents using Japanese quotation marks (i.e.: ``「...」``).
 * Add ``--no-bilingual-title`` to disable the English/Asian track title separation independently of ``--no-beautify``.
 * Better handling of featuring and version qualifier wording (e.g., ``(feat. [...])``)
