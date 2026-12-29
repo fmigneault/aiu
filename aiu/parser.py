@@ -89,9 +89,10 @@ def load_config(maybe_config, wanted_config, is_map):
     if maybe_config is None and isinstance(wanted_config, str) and os.path.isfile(wanted_config):
         try:
             with open(wanted_config, mode="r", encoding="utf-8") as f:
-                lines = [w.strip() for w in f.readlines() if not w.startswith("#")]
+                lines = [w.strip() for w in f.readlines()]
+                lines = [line for line in lines if line and not line.startswith("#")]
                 if is_map:
-                    lines = [line.split(":") for line in lines]
+                    lines = [line.split(":", 1) for line in lines]
                     maybe_config = {k.strip().lower(): w.strip() for k, w in lines if k and w}
                 else:
                     maybe_config = [line.lower() for line in lines if line]

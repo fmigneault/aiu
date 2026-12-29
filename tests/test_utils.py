@@ -1,18 +1,24 @@
 import os
-import platform
 import unittest.mock
 
 from aiu.utils import make_dirs_cleaned
 
 
-def test_make_dirs_cleaned():
+def test_make_dirs_cleaned(monkeypatch):
+    """
+    Tests directory cleanup against logical paths even when the physical checkout path differs.
+    """
     default_args = {"mode": 0o755, "exist_ok": True}
-    cur_dir = os.path.realpath(".")
-    path_prefix = os.path.splitdrive(cur_dir)[0] if platform.system() == "Windows" else ""
+    cur_dir = os.path.abspath(".")
+    drive, tail = os.path.splitdrive(cur_dir)
+    physical_dir = (
+        ("Z:" if drive.upper() != "Z:" else "Y:") + tail
+        if drive else os.path.join(os.path.dirname(cur_dir), "other-checkout")
+    )
+    monkeypatch.setattr(os.path, "realpath", lambda _: physical_dir)
 
     def _fix_path(_path):
-        _prefix = path_prefix if not _path.startswith(path_prefix) else ""
-        return os.path.normpath(_prefix + _path)
+        return os.path.abspath(_path)
 
     valid_tests = [
         "/tmp/random/valid",

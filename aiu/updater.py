@@ -19,6 +19,7 @@ from unicodedata import normalize
 import eyed3
 from PIL import Image
 
+from aiu.clean import format_bilingual_title
 from aiu.config import LOGGER, Config, StopwordsType
 from aiu.tags import TAG_TITLE
 from aiu.typedefs import (
@@ -29,6 +30,7 @@ from aiu.typedefs import (
     AudioTagDict,
     CoverFile,
     CoverFileAny,
+    StrField,
 )
 from aiu.utils import (
     COMMON_WORD_IGNORE_CHARS,
@@ -425,8 +427,14 @@ def check_last_item(search_files, search_audio):
     return matches
 
 
-def apply_audio_config(audio_files, audio_config, use_tag_match=True, use_word_match=True, dry=False):  # noqa: PLR0915
-    # type: (Iterable[str], AudioConfig, bool, bool, bool) -> AudioConfig
+def apply_audio_config(
+    audio_files,            # type: Iterable[str]
+    audio_config,           # type: AudioConfig
+    use_tag_match=True,     # type: bool
+    use_word_match=True,    # type: bool
+    dry=False,              # type: bool
+    format_bilingual=True,  # type: bool
+):                          # type: (...) -> AudioConfig
     """
     Applies the metadata fields to the corresponding audio files.
 
@@ -486,6 +494,11 @@ def apply_audio_config(audio_files, audio_config, use_tag_match=True, use_word_m
             if matched_info.file:
                 LOGGER.warning("[%s] already matched with [%s], skipping...", matched_info, matched_info.file)
                 continue
+            if format_bilingual and matched_info.title:
+                title = matched_info.title
+                matched_info[TAG_TITLE] = StrField(
+                    format_bilingual_title(str(title)), allow_none=False, field=title.field,
+                )
             matched_info.file = file_path
             audio_file = get_audio_file(file_path)
             for tag_name, tag in matched_info.items():
