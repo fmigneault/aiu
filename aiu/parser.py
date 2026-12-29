@@ -138,22 +138,13 @@ def parse_audio_config(  # pylint: disable=broad-exception-caught  # raise at en
             with open(config_file, mode="r", encoding="utf-8") as f:
                 config = AudioConfig(list(csv.DictReader(f)))
             # avoid false positive when single field without header is valid against 'list' mode
-            if not all(fields for fields in config):
+            if not config or not all(fields for fields in config):
                 LOGGER.debug("parsing with mode [%s] yielded no values, moving on...", FORMAT_MODE_CSV)
             else:
                 LOGGER.debug("success using mode [%s]", FORMAT_MODE_CSV)
                 return config
         except Exception as exc:
             LOGGER.log(log_lvl, "failed parsing as [%s], moving on...", FORMAT_MODE_CSV)
-            LOGGER.trace("exception during [%s] parsing attempt:", fmt_mode, exc_info=exc)
-
-    # --- TAB with/without numbering ---
-    if fmt_mode in [FORMAT_MODE_ANY, FORMAT_MODE_TAB]:
-        LOGGER.debug("parsing using mode [%s]", FORMAT_MODE_TAB)
-        try:
-            return parse_audio_config_tab(config_file)
-        except Exception as exc:
-            LOGGER.log(log_lvl, "failed parsing as [%s], moving on...", FORMAT_MODE_TAB)
             LOGGER.trace("exception during [%s] parsing attempt:", fmt_mode, exc_info=exc)
 
     # --- YAML / JSON ---
@@ -163,6 +154,20 @@ def parse_audio_config(  # pylint: disable=broad-exception-caught  # raise at en
             return parse_audio_config_objects(config_file)
         except Exception as exc:
             LOGGER.log(log_lvl, "failed parsing as [%s/%s], moving on...", FORMAT_MODE_YAML, FORMAT_MODE_JSON)
+            LOGGER.trace("exception during [%s] parsing attempt:", fmt_mode, exc_info=exc)
+
+    # --- TAB with/without numbering ---
+    if fmt_mode in [FORMAT_MODE_ANY, FORMAT_MODE_TAB]:
+        LOGGER.debug("parsing using mode [%s]", FORMAT_MODE_TAB)
+        try:
+            config = parse_audio_config_tab(config_file)
+            if fmt_mode is not FORMAT_MODE_ANY or (
+                config and all(info.title and (info.track or info.duration.raw) for info in config)
+            ):
+                return config
+            LOGGER.debug("parsing with mode [%s] yielded incomplete rows, moving on...", FORMAT_MODE_TAB)
+        except Exception as exc:
+            LOGGER.log(log_lvl, "failed parsing as [%s], moving on...", FORMAT_MODE_TAB)
             LOGGER.trace("exception during [%s] parsing attempt:", fmt_mode, exc_info=exc)
 
     # --- LIST ---

@@ -14,6 +14,8 @@ CHANGES
 * Report error when ``--link`` requires YouTube Music support when optional YouTube dependencies are not installed.
 * Better handle local metadata updates without optional YouTube dependencies. Those could already be performed, but
   only under specific combinations of parameters that could otherwise lead to "sudden and unexpected" module errors.
+* Fix automatic metadata parsing incorrectly treating JSON, YAML and plain list configurations as tabular tracks.
+* Add more tests to validate parsing formats.
 
 `3.2.1 <https://github.com/fmigneault/aiu/tree/3.2.1>`_ (2026-12-19)
 ------------------------------------------------------------------------------------
