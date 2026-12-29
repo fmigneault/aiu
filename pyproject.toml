@@ -161,6 +161,7 @@ ignore = [
     "D401",
     "D415",
     "DOC501",
+    "PLR0915",
     "PLR2004",
     "PLW1641",
     "PLW0602",
@@ -225,6 +226,8 @@ extra-standard-library = ["posixpath", "typing", "typing_extensions"]
 
 [tool.ruff.lint.pylint]
 max-branches = 20
+max-args = 10
+max-positional-args = 10
 
 [tool.ruff.lint.flake8-quotes]
 inline-quotes = "double"

@@ -69,7 +69,16 @@ from aiu.utils import (
     make_dirs_cleaned,
     validate_output_file,
 )
-from aiu.youtube import fetch_files, get_album_metadata, get_artist_albums
+
+try:
+    from aiu.youtube import fetch_files, get_album_metadata, get_artist_albums
+
+    youtube_available = True
+except ModuleNotFoundError as exc:
+    if exc.name not in {"yt_dlp", "ytm"}:
+        raise
+    fetch_files = get_album_metadata = get_artist_albums = None
+    youtube_available = False
 
 
 def cli():  # noqa: PLR0912,PLR0915
@@ -175,6 +184,12 @@ def cli():  # noqa: PLR0912,PLR0915
                                       "(default: ``config/exceptions.cfg``). "
                                       "During formatting of fields, words matched against keys in the file will be "
                                       "replaced by the specified value instead of default word capitalization.")
+        parser_args.add_argument("-e", "--exception", action="append", dest="exceptions_rename",
+                                 metavar="WORD[:REPLACEMENT]",
+                                 help="Add an inline rename exception. Can be repeated for multiple exception words. "
+                                      "A WORD preserves casing as is, while WORD:REPLACEMENT defines a specific rename "
+                                      "mapping. These are combined with the ``--exceptions`` configuration. "
+                                      "Matching entries override existing words.")
         parser_args.add_argument("-S", "--stopwords", "--rename-stopwords-config",
                                  default=DEFAULT_STOPWORDS_CONFIG,
                                  dest="stopwords_rename_config",
@@ -183,6 +198,10 @@ def cli():  # noqa: PLR0912,PLR0915
                                       "When formatting fields of ID3 tags and file names, the resulting words "
                                       "matched against listed stopwords from that file will be converted to lowercase "
                                       "instead of the default word capitalization.")
+        parser_args.add_argument("-s", "--stopword", action="append", dest="stopwords_rename",
+                                 metavar="WORD",
+                                 help="Add a case-insensitive rename stopword. Repeat for multiple words. "
+                                      "These are combined with the ``--stopwords`` configuration.")
         op_args = ap.add_argument_group(title="Operation Arguments",
                                         description="Arguments to control which subset of operations to apply on "
                                                     "matched audio files and parsed metadata.")
@@ -222,7 +241,7 @@ def cli():  # noqa: PLR0912,PLR0915
                  "When neither '--force-fetch' nor '--no-fetch' is specified, files will be downloaded as necessary, "
                  "depending on whether a match can be accomplished with existing files or not. Note that matches must "
                  "consider any previously applied file-rename operations. Therefore, matches are not guaranteed and "
-                 "files could still be re-downloaded even if they exist, in the event that no match could be resolved."
+                 "files could still be re-downloaded even if they exist when no match could be resolved."
         )
         op_args.add_argument("--no-info", "--nI", action="store_true",
                              help="Disable auto-detection of 'info' common audio metadata information file names. "
@@ -237,10 +256,13 @@ def cli():  # noqa: PLR0912,PLR0915
                                   "Useful when detection of an existing file on search path should be avoided. "
                                   "Ignored if ``--cover`` is explicitly specified.")
         op_args.add_argument("--no-beautify", "--nB", action="store_true",
-                             help="Do not apply any field beautification operation. "
-                                  "If disabled, the resolved file name (if not '--no-rename') and applied "
-                                  "ID3 tags (if not '--no-update') will be left unmodified to use original "
-                                  "values resolved configurations (from '--info', '--all' and/or '--link').")
+                             help="Do not apply field casing and beautification rules. "
+                                  "Can be combined with line ``--exception`` and ``--exceptions`` configuration file "
+                                  "to exclude certain beautification rename patterns."
+                                  "Can be employed while omitting ``--no-bilingual-title`` to perform bilingual "
+                                  "title formatting that will preserve the original casing.")
+        op_args.add_argument("--no-bilingual-title", action="store_true",
+                             help="Do not format separated English and Asian title equivalents with「」 markers.")
         op_args.add_argument("--no-rename", "--nR", action="store_true",
                              help="Do not apply any file rename operation. (note: implied when ``--dry`` is provided)")
         op_args.add_argument("--no-update", "--nU", action="store_true",
@@ -417,7 +439,9 @@ def main(  # pylint: disable=R0912,R0913,R0915,R0917,R1260  # noqa: PLR0912,PLR0
     output_mode=FORMAT_MODE_YAML,           # type: Union[FormatInfoType]
     parser_mode=FORMAT_MODE_ANY,            # type: Union[FormatInfoType]
     exceptions_rename_config=None,          # type: Optional[str]
+    exceptions_rename=None,                 # type: Optional[List[str]]
     stopwords_rename_config=None,           # type: Optional[str]
+    stopwords_rename=None,                  # type: Optional[List[str]]
     # --- specific meta fields ---
     artist=None,                            # type: Optional[str]
     album=None,                             # type: Optional[str]
@@ -446,6 +470,7 @@ def main(  # pylint: disable=R0912,R0913,R0915,R0917,R1260  # noqa: PLR0912,PLR0
     no_cover=False,                         # type: bool
     no_info=False,                          # type: bool
     no_all=False,                           # type: bool
+    no_bilingual_title=False,               # type: bool
     no_beautify=False,                      # type: bool
     no_rename=False,                        # type: bool
     no_update=False,                        # type: bool
@@ -471,7 +496,7 @@ def main(  # pylint: disable=R0912,R0913,R0915,R0917,R1260  # noqa: PLR0912,PLR0
     if out_dir_opt and link and not no_fetch:
         search_files_loc = output_dir
     # revert search path to be the output dir if it was resolved as where the current script lies
-    # (called via python script rather than CLI can set CUR_DIR as the script path)
+    # (called via Python script rather than CLI can set CUR_DIR as the script path)
     aiu_dir = os.path.dirname(os.path.abspath(__file__))
     if search_dir in [aiu_dir, os.path.dirname(aiu_dir)]:
         LOGGER.debug("Detected search path as local script location. Overriding to output directory location.")
@@ -484,9 +509,29 @@ def main(  # pylint: disable=R0912,R0913,R0915,R0917,R1260  # noqa: PLR0912,PLR0
     if album_artist:
         match_artist = False
 
+    inline_exceptions = {}
+    for exception in exceptions_rename or []:
+        key, sep, rep = exception.partition(":")
+        key = key.strip()
+        rep = rep if sep else key
+        if not key or not rep:
+            raise ValueError(f"Invalid inline rename exception: [{exception}]")
+        inline_exceptions[key.lower()] = rep
+    inline_stopwords = []
+    for stopword in stopwords_rename or []:
+        word = stopword.strip().lower()
+        if not word:
+            raise ValueError(f"Invalid inline rename stopword: [{stopword}]")
+        inline_stopwords.append(word)
+
     # process link to pre-generate configuration files
     youtube_config = None
     if link:
+        if not youtube_available:
+            LOGGER.error(
+                "YouTube support requires optional dependencies. Install them with: pip install 'aiu[yt-music]'"
+            )
+            return False
         if dry and force_fetch:
             LOGGER.error("Aborting potentially destructive operation. Cannot combine '--force-fetch' and '--dry' mode.")
             return False
@@ -513,6 +558,7 @@ def main(  # pylint: disable=R0912,R0913,R0915,R0917,R1260  # noqa: PLR0912,PLR0
                     info_file=info_file, all_info_file=all_info_file, cover_file=cover_file,
                     output_file=output_file, output_dir=output_dir, output_mode=output_mode, parser_mode=parser_mode,
                     exceptions_rename_config=exceptions_rename_config, stopwords_rename_config=stopwords_rename_config,
+                    exceptions_rename=exceptions_rename, stopwords_rename=stopwords_rename,
                     # specific meta fields
                     artist=artist, album_artist=album_artist,
                     genre=genre, year=year, match_artist=match_artist,
@@ -529,6 +575,7 @@ def main(  # pylint: disable=R0912,R0913,R0915,R0917,R1260  # noqa: PLR0912,PLR0
                     remove_track=remove_track, backup=backup, dry=False,  # forced because of if/else
                     force_fetch=force_fetch, no_fetch=no_fetch, no_cover=no_cover, no_info=no_info, no_all=no_all,
                     no_beautify=no_beautify, no_rename=no_rename, no_update=no_update, no_output=no_output,
+                    no_bilingual_title=no_bilingual_title,
                     no_result=True,  # forced to allow prettier progress bars of overall operation
                     progress_display=progress_display,
                 )
@@ -584,11 +631,13 @@ def main(  # pylint: disable=R0912,R0913,R0915,R0917,R1260  # noqa: PLR0912,PLR0
     except_rename_file = exceptions_rename_config or DEFAULT_EXCEPTIONS_CONFIG
     LOGGER.info("Using %s rule renaming exceptions configuration: [%s]",
                 "default" if except_rename_file == DEFAULT_EXCEPTIONS_CONFIG else "custom", except_rename_file)
-    Config.EXCEPTIONS_RENAME = load_config(Config.EXCEPTIONS_RENAME, except_rename_file, is_map=True)
+    Config.EXCEPTIONS_RENAME = load_config(None, except_rename_file, is_map=True) or {}
+    Config.EXCEPTIONS_RENAME.update(inline_exceptions)
     stopword_rename_file = stopwords_rename_config or DEFAULT_STOPWORDS_CONFIG
     LOGGER.info("Using %s rule renaming stopwords configuration: [%s]",
                 "default" if stopword_rename_file == DEFAULT_STOPWORDS_CONFIG else "custom", stopword_rename_file)
-    Config.STOPWORDS_RENAME = load_config(Config.STOPWORDS_RENAME, stopword_rename_file, is_map=False)
+    Config.STOPWORDS_RENAME = load_config(None, stopword_rename_file, is_map=False) or []
+    Config.STOPWORDS_RENAME.extend(inline_stopwords)
     stopword_match_file = (
         None if heuristic_word_match_stopwords
         else heuristic_word_match_config or DEFAULT_STOPWORDS_MATCH
@@ -667,7 +716,8 @@ def main(  # pylint: disable=R0912,R0913,R0915,R0917,R1260  # noqa: PLR0912,PLR0
         output_config = apply_audio_config(audio_files, audio_config,
                                            use_tag_match=heuristic_tag_match,
                                            use_word_match=heuristic_word_match,
-                                           dry=dry or no_update)
+                                           dry=dry or no_update,
+                                           format_bilingual=not no_bilingual_title)
         output_config = update_file_names(output_config, rename_format, rename_title, prefix_track,
                                           dry=dry or no_rename)
     except ValueError as exc:

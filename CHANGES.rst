@@ -4,6 +4,16 @@ CHANGES
 `Unreleased <https://github.com/fmigneault/aiu/tree/master>`_ (latest)
 ------------------------------------------------------------------------------------
 
+* Format clearly separated English and Asian track title equivalents using Japanese quotation marks (i.e.: ``「...」``).
+* Add ``--no-bilingual-title`` to disable the English/Asian track title separation independently of ``--no-beautify``.
+* Better handling of featuring and version qualifier wording (e.g., ``(feat. [...])``)
+  while recognizing aliases from ``--exceptions`` configuration mappings.
+* Add repeatable CLI options ``--exception`` and ``--stopword`` casing rules alongside their configuration files,
+  which allow additional words to consider inline to the invocation.
+* Replace default ``ft.`` by ``feat.`` in ``config/exceptions.cfg`` to match pattern commonly found in song titles.
+* Report error when ``--link`` requires YouTube Music support when optional YouTube dependencies are not installed.
+* Better handle local metadata updates without optional YouTube dependencies. Those could already be performed, but
+  only under specific combinations of parameters that could otherwise lead to "sudden and unexpected" module errors.
 * Fix automatic metadata parsing incorrectly treating JSON, YAML and plain list configurations as tabular tracks.
 * Add more tests to validate parsing formats.
 

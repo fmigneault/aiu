@@ -166,3 +166,25 @@ Other ``aiu`` parameters are also still applicable when using this type of link
 (e.g.: ``--artist``, ``--prefix-track``, etc.).
 Be mindful of provided flags though to make sure they remain relevant, since they will be applied to all albums
 to be processed for that artist.
+
+
+Track titles and casing
+======================================
+
+Clearly separated English and Asian track title equivalents are formatted as ``English Title「日本語」``.
+A recognized featuring artist or version remains in parentheses after the title or both title variants as applicable.
+The same title is applied to metadata and title-based file names, unless ``--no-rename`` is passed.
+Ambiguous titles that mix languages (rather than clear translations) are left unchanged.
+This is a local formatting heuristic. It does not translate or verify the meaning of either title.
+Use ``--no-bilingual-title`` to disable it.
+
+The ``--no-beautify`` option preserves original casing without disabling bilingual title formatting.
+Beautification can still apply configured exception mappings to those qualifiers.
+When beautification is enabled, repeat ``-e WORD`` or ``--exception WORD`` to preserve specific casing.
+The ``WORD:REPLACEMENT`` form specifies an explicit mapping.
+Inline exceptions override matching entries from the ``--exceptions`` configuration file.
+Exception replacements are applied once and are not processed again as other exception keys.
+Exceptions match whole Unicode words. Hyphens within a word are retained as part of that word,
+while surrounding styling hyphens and space-separated hyphens act as boundaries.
+Repeat ``-s WORD`` or ``--stopword WORD`` to add case-insensitive lowercase stopwords alongside those in
+the ``--stopwords`` configuration file.
