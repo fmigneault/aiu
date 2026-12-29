@@ -69,7 +69,16 @@ from aiu.utils import (
     make_dirs_cleaned,
     validate_output_file,
 )
-from aiu.youtube import fetch_files, get_album_metadata, get_artist_albums
+
+try:
+    from aiu.youtube import fetch_files, get_album_metadata, get_artist_albums
+
+    youtube_available = True
+except ModuleNotFoundError as exc:
+    if exc.name not in {"yt_dlp", "ytm"}:
+        raise
+    fetch_files = get_album_metadata = get_artist_albums = None
+    youtube_available = False
 
 
 def cli():  # noqa: PLR0912,PLR0915
@@ -518,6 +527,11 @@ def main(  # pylint: disable=R0912,R0913,R0915,R0917,R1260  # noqa: PLR0912,PLR0
     # process link to pre-generate configuration files
     youtube_config = None
     if link:
+        if not youtube_available:
+            LOGGER.error(
+                "YouTube support requires optional dependencies. Install them with: pip install 'aiu[yt-music]'"
+            )
+            return False
         if dry and force_fetch:
             LOGGER.error("Aborting potentially destructive operation. Cannot combine '--force-fetch' and '--dry' mode.")
             return False

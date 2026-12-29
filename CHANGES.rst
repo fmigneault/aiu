@@ -11,6 +11,9 @@ CHANGES
 * Add repeatable CLI options ``--exception`` and ``--stopword`` casing rules alongside their configuration files,
   which allow additional words to consider inline to the invocation.
 * Replace default ``ft.`` by ``feat.`` in ``config/exceptions.cfg`` to match pattern commonly found in song titles.
+* Report error when ``--link`` requires YouTube Music support when optional YouTube dependencies are not installed.
+* Better handle local metadata updates without optional YouTube dependencies. Those could already be performed, but
+  only under specific combinations of parameters that could otherwise lead to "sudden and unexpected" module errors.
 
 `3.2.1 <https://github.com/fmigneault/aiu/tree/3.2.1>`_ (2026-12-19)
 ------------------------------------------------------------------------------------

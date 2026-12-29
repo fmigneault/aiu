@@ -1,3 +1,5 @@
+import subprocess
+import sys
 from types import SimpleNamespace
 from unicodedata import normalize
 
@@ -9,6 +11,37 @@ from aiu.config import Config
 from aiu.main import main
 from aiu.typedefs import AudioConfig
 from aiu.updater import apply_audio_config, filter_shared_items, update_file_names
+
+
+@pytest.mark.parametrize(["missing_module"], [("yt_dlp",), ("ytm",)])
+def test_cli_without_youtube_dependencies(missing_module):
+    # type: (str) -> None
+    """
+    Tests that CLI help remains available when optional YouTube dependencies are not installed.
+    """
+    script = (
+        "import sys\n"
+        "sys.modules[sys.argv[1]] = None\n"
+        "from aiu.main import cli\n"
+        "sys.argv = ['aiu', '--help']\n"
+        "sys.exit(cli())\n"
+    )
+    result = subprocess.run(
+        [sys.executable, "-X", "utf8", "-c", script, missing_module],
+        capture_output=True, text=True, encoding="utf-8", check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    assert "--help" in result.stdout
+
+
+def test_link_requires_youtube_dependencies(tmp_path, monkeypatch, caplog):
+    # type: (...) -> None
+    """
+    Tests that a link request reports how to install missing optional YouTube dependencies.
+    """
+    monkeypatch.setattr(main_module, "youtube_available", False)
+    assert main(search_path=str(tmp_path), link="https://music.youtube.com/playlist?list=example") is False
+    assert "pip install 'aiu[yt-music]'" in caplog.text
 
 
 @pytest.mark.parametrize(
@@ -220,6 +253,7 @@ def test_multi_album_forwards_bilingual_options(tmp_path, monkeypatch):
     Tests that artist-wide updates preserve title formatting and inline casing rules for every album.
     """
     received = {}
+    monkeypatch.setattr(main_module, "youtube_available", True)
     monkeypatch.setattr(main_module, "get_artist_albums", lambda *_args, **_kwargs: [
         {"name": "Album", "link": "album-link"},
     ])
