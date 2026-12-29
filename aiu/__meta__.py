@@ -2,7 +2,7 @@
 Package metadata.
 """
 
-__version__ = "3.3.0"
+__version__ = "3.3.1"
 __package__ = "aiu"
 __title__ = "Audio Info Updater"
 __author__ = "Francis Charette-Migneault"

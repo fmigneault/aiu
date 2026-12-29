@@ -4,6 +4,11 @@ CHANGES
 `Unreleased <https://github.com/fmigneault/aiu/tree/master>`_ (latest)
 ------------------------------------------------------------------------------------
 
+* Nothing yet.
+
+`3.3.1 <https://github.com/fmigneault/aiu/tree/3.3.1>`_ (2026-12-29)
+------------------------------------------------------------------------------------
+
 * Add a separating space between English and bracketed Asian track titles in metadata and file names.
 * Match previously renamed bilingual tracks when rerunning updates with source titles in the opposite language order.
 
