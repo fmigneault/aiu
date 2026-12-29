@@ -294,6 +294,7 @@ def clean_words(text, stopwords):
     """
     Clean up common characters exceptions and splits the resulting words from the cleaned text.
     """
+    text = normalize("NFC", text)
     for char in COMMON_WORD_SPLIT_CHARS:
         text = text.replace(char, " ")
     for from_char, to_char in COMMON_WORD_REPLACE_CHARS.items():
@@ -450,9 +451,14 @@ def apply_audio_config(
                 possible_matches.append(audio_config[i])
                 break
 
-            clean_info_title = " ".join(clean_words(audio_info.title.lower(), Config.STOPWORDS_RENAME))
+            info_titles = [str(audio_info.title)]
+            if format_bilingual:
+                info_titles.append(format_bilingual_title(str(audio_info.title)))
+            clean_info_titles = [
+                " ".join(clean_words(title, Config.STOPWORDS_RENAME)) for title in info_titles
+            ]
             clean_file_name = " ".join(clean_words(file_name.lower(), Config.STOPWORDS_RENAME))
-            if clean_info_title in clean_file_name:
+            if any(title in clean_file_name for title in clean_info_titles):
                 possible_matches.append(audio_info)
 
         if len(possible_matches) == 1:

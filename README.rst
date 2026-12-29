@@ -171,7 +171,8 @@ to be processed for that artist.
 Track titles and casing
 ======================================
 
-Clearly separated English and Asian track title equivalents are formatted as ``English Title「日本語」``.
+Clearly separated English and Asian track title equivalents are formatted as ``English Title 「日本語」``.
+Rerunning updates also matches previously formatted titles, including ones missing the separating space.
 A recognized featuring artist or version remains in parentheses after the title or both title variants as applicable.
 The same title is applied to metadata and title-based file names, unless ``--no-rename`` is passed.
 Ambiguous titles that mix languages (rather than clear translations) are left unchanged.

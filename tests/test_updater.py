@@ -108,7 +108,7 @@ def test_filter_shared(samples, expect):
         # note:
         #  'ft.' handling is done by exception renames,
         #  so it doesn't apply when involving only bilingual format without any loaded ``Config.EXCEPTIONS_RENAME``
-        (True, "MoonLIGHT「月明かり」 (ft. GUEST)"),
+        (True, "MoonLIGHT 「月明かり」 (ft. GUEST)"),
         (False, "MoonLIGHT (月明かり) (ft. GUEST)"),
     ],
 )
@@ -132,8 +132,8 @@ def test_bilingual_title_applied_to_tags_and_renamed_file(tmp_path, monkeypatch,
 @pytest.mark.parametrize(
     ["no_beautify", "no_bilingual_title", "expected"],
     [
-        (True, False, "MoonLIGHT「月明かり」 (ft. GUEST)"),
-        (False, False, "MoonLIGHT「月明かり」 (feat. GUEST)"),
+        (True, False, "MoonLIGHT 「月明かり」 (ft. GUEST)"),
+        (False, False, "MoonLIGHT 「月明かり」 (feat. GUEST)"),
         (True, True, "MoonLIGHT (月明かり) (ft. GUEST)"),
     ],
 )
@@ -165,6 +165,42 @@ def test_main_bilingual_title_options(tmp_path, monkeypatch, no_beautify, no_bil
     assert (tmp_path / f"1 {normalize('NFKD', expected)}.mp3").exists()
 
 
+def test_main_no_fetch_repairs_existing_bilingual_names(tmp_path, monkeypatch):
+    # type: (...) -> None
+    """
+    Tests rerunning metadata updates repairs spacing in an already formatted bilingual title.
+    """
+    path = tmp_path / "1 Moonlight「月明かり」.mp3"  # purposely missing a space between English/Japanese
+    path.touch()
+    tag = SimpleNamespace(title="Moonlight「月明かり」", save=lambda: None)
+    monkeypatch.setattr(updater, "get_audio_file", lambda _: SimpleNamespace(tag=tag))
+    monkeypatch.setattr(parser, "guessMimetype", lambda file: "audio/mpeg" if file.endswith(".mp3") else None)
+    monkeypatch.setattr(main_module, "youtube_available", True)
+    monkeypatch.setattr(main_module, "get_artist_albums", lambda *_args, **_kwargs: [])
+    monkeypatch.setattr(main_module, "get_album_metadata", lambda _: (
+        None, [{"track": 1, "title": "月明かり - Moonlight"}],
+    ))
+    monkeypatch.setattr(Config, "STOPWORDS_MATCH", [])
+    monkeypatch.setattr(Config, "STOPWORDS_RENAME", [])
+    monkeypatch.setattr(Config, "EXCEPTIONS_RENAME", {})
+
+    options = {
+        "search_path": str(tmp_path), "link": "https://music.youtube.com/playlist?list=example",
+        "no_fetch": True, "prefix_track": True, "rename_title": True, "match_artist": False,
+        "no_output": True, "no_result": True,
+    }
+    result = main(**options)
+    expected_title = "Moonlight 「月明かり」"
+    expected_path = tmp_path / f"1 {expected_title}.mp3"
+    assert result[0].title.value == expected_title
+    assert tag.title == expected_title
+    assert expected_path.exists()
+    assert not path.exists()
+    repeated = main(**options)
+    assert repeated[0].title.value == expected_title
+    assert str(repeated[0].file) == str(expected_path)
+
+
 def test_main_default_feature_mapping(tmp_path, monkeypatch):
     # type: (...) -> None
     """
@@ -184,7 +220,7 @@ def test_main_default_feature_mapping(tmp_path, monkeypatch):
         exceptions_rename=["MoonLIGHT", "GUEST"], prefix_track=True,
         match_artist=False, no_output=True, no_result=True,
     )
-    expected = "MoonLIGHT「月明かり」 (feat. GUEST)"
+    expected = "MoonLIGHT 「月明かり」 (feat. GUEST)"
     assert result[0].title.value == expected
     assert tag.title == expected
     assert (tmp_path / f"1 {normalize('NFKD', expected)}.mp3").exists()
@@ -194,14 +230,14 @@ def test_main_default_feature_mapping(tmp_path, monkeypatch):
     ["no_beautify", "config", "inline", "title", "expected"],
     [
         (False, "feat.: with\nver.: cut\n", [], "MoonLIGHT (月明かり) (feat. GUEST) (Piano Ver.)",
-         "MoonLIGHT「月明かり」 (with GUEST) (Piano cut)"),
+         "MoonLIGHT 「月明かり」 (with GUEST) (Piano cut)"),
         (True, "feat.: with\nver.: cut\n", [], "MoonLIGHT (月明かり) (feat. GUEST) (Piano Ver.)",
-         "MoonLIGHT「月明かり」 (feat. GUEST) (Piano Ver.)"),
+         "MoonLIGHT 「月明かり」 (feat. GUEST) (Piano Ver.)"),
         (True, "feat.: with\nver.: cut\n", [], "MoonLIGHT (月明かり) (WITH GUEST) (Piano Cut)",
-         "MoonLIGHT「月明かり」 (WITH GUEST) (Piano Cut)"),
+         "MoonLIGHT 「月明かり」 (WITH GUEST) (Piano Cut)"),
         (False, "feat.: feat.\nft.: feat.\nver.: Version\n", ["feat.:ft."],
          "MoonLIGHT (月明かり) (feat. GUEST) (Piano Ver.)",
-         "MoonLIGHT「月明かり」 (ft. GUEST) (Piano Version)"),
+         "MoonLIGHT 「月明かり」 (ft. GUEST) (Piano Version)"),
     ],
 )
 def test_main_configured_qualifier_wording(tmp_path, monkeypatch, no_beautify, config, inline, title, expected):

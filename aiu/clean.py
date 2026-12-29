@@ -150,7 +150,7 @@ def format_bilingual_title(title):
     if not ASIAN_TITLE_CHARS.search(asian) or LATIN_TITLE_CHARS.search(asian):
         return original
     suffix = "".join(f" ({qualifier})" for qualifier in left_qualifiers + right_qualifiers + qualifiers)
-    return f"{english}「{asian}」{suffix}"
+    return f"{english} 「{asian}」{suffix}"
 
 
 def _is_exception_word_char(char):
