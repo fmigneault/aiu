@@ -4,11 +4,20 @@ import pytest
 
 import aiu.tags as t
 from aiu.config import Config
-from aiu.parser import FORMAT_MODE_CSV, FORMAT_MODE_LIST, FORMAT_MODE_TAB, parse_audio_config
+from aiu.parser import (
+    FORMAT_MODE_ANY,
+    FORMAT_MODE_CSV,
+    FORMAT_MODE_JSON,
+    FORMAT_MODE_LIST,
+    FORMAT_MODE_TAB,
+    FORMAT_MODE_YAML,
+    parse_audio_config,
+)
 from aiu.typedefs import (
     AudioConfig,
     AudioInfo,
     Duration,
+    FormatInfo,
     IntField,
     StrField,
 )
@@ -50,14 +59,53 @@ def test_parser_config_csv_typing():
         assert isinstance(c.artist, StrField)
 
 
-@pytest.mark.skip("not implemented")
-def test_parser_config_json_basic():
-    raise NotImplementedError  # TODO
+@pytest.mark.parametrize(
+    ["filename", "mode"],
+    [
+        ("config-basic.json", FORMAT_MODE_JSON),
+        ("config-basic.yaml", FORMAT_MODE_YAML),
+    ],
+)
+def test_parser_config_objects_basic(filename, mode):
+    # type: (str, FormatInfo) -> None
+    """
+    Tests structured metadata parsing preserves Unicode, casing, row order and typed track details.
+    """
+    config = parse_audio_config(os.path.join(CONFIG_DIR, filename), mode)
+    assert isinstance(config, AudioConfig)
+    assert len(config) == 2
+    assert all(isinstance(info, AudioInfo) for info in config)
+    assert [info.title.value for info in config] == ["MoonLIGHT「月明かり」", "Étoile"]
+    assert [info.artist.value for info in config] == ["ARTIST", "Other Artist"]
+    assert [info.track.raw for info in config] == ["02", 1]
+    assert [int(info.track) for info in config] == [2, 1]
+    assert all(isinstance(info.track, IntField) for info in config)
+    assert all(isinstance(info.title, StrField) for info in config)
+    assert all(isinstance(info.duration, Duration) for info in config)
+    assert [info.duration for info in config] == [Duration("03:59"), Duration("1:02:03")]
 
 
-@pytest.mark.skip("not implemented")
-def test_parser_config_yaml_basic():
-    raise NotImplementedError  # TODO
+@pytest.mark.parametrize(
+    ["mode", "content"],
+    [
+        (FORMAT_MODE_JSON, '{"title": "Single", "track": 1, "duration": "03:59"}'),
+        (FORMAT_MODE_YAML, 'title: Single\ntrack: 1\nduration: "03:59"\n'),
+        (FORMAT_MODE_ANY, '{"title": "Single", "track": 1, "duration": "03:59"}'),
+        (FORMAT_MODE_ANY, 'title: Single\ntrack: 1\nduration: "03:59"\n'),
+    ],
+)
+def test_parser_config_single_object(tmp_path, mode, content):
+    # type: (...) -> None
+    """
+    Tests that a single metadata object is accepted without requiring a surrounding list.
+    """
+    path = tmp_path / "metadata"
+    path.write_text(content, encoding="utf-8")
+    config = parse_audio_config(str(path), mode)
+    assert len(config) == 1
+    assert config[0].title.value == "Single"
+    assert config[0].track == 1
+    assert config[0].duration == Duration("03:59")
 
 
 def test_parser_config_tab_basic():
@@ -213,6 +261,49 @@ def test_parser_config_list_duration():
     assert config[2][t.TAG_DURATION] == Duration(minutes=1, seconds=23)
 
 
-@pytest.mark.skip("not implemented")
-def test_parser_config_any_format():
-    raise NotImplementedError  # TODO
+@pytest.mark.parametrize(
+    ["filename", "mode"],
+    [
+        ("config-basic.csv", FORMAT_MODE_CSV),
+        ("config-basic.json", FORMAT_MODE_JSON),
+        ("config-basic.yaml", FORMAT_MODE_YAML),
+        ("config-tab-basic.txt", FORMAT_MODE_TAB),
+        ("config-tab-number.txt", FORMAT_MODE_TAB),
+        ("config-list-both.lst", FORMAT_MODE_LIST),
+        ("config-list-track.lst", FORMAT_MODE_LIST),
+        ("config-list-duration.lst", FORMAT_MODE_LIST),
+    ],
+)
+def test_parser_config_any_format(tmp_path, filename, mode):
+    # type: (...) -> None
+    """
+    Tests that automatic format detection yields the same metadata as explicit parser selection.
+    """
+    path = os.path.join(CONFIG_DIR, filename)
+    expected = parse_audio_config(path, mode)
+    with open(path, encoding="utf-8") as source:
+        contents = source.read()
+    unknown_path = tmp_path / "metadata.unknown"
+    unknown_path.write_text(contents, encoding="utf-8")
+    actual = parse_audio_config(str(unknown_path), FORMAT_MODE_ANY)
+    assert isinstance(actual, AudioConfig)
+    assert actual.value == expected.value
+
+
+@pytest.mark.parametrize(
+    ["mode", "content"],
+    [
+        (FORMAT_MODE_JSON, '"not a metadata object"'),
+        (FORMAT_MODE_YAML, "not a metadata object"),
+        (FORMAT_MODE_ANY, "not a metadata object"),
+    ],
+)
+def test_parser_config_rejects_non_metadata(tmp_path, mode, content):
+    # type: (...) -> None
+    """
+    Tests that scalar text is rejected instead of being accepted as structured or automatically detected metadata.
+    """
+    path = tmp_path / "metadata"
+    path.write_text(content, encoding="utf-8")
+    with pytest.raises(ValueError, match="no more parsing method"):
+        parse_audio_config(str(path), mode)
